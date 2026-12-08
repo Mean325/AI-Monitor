@@ -88,6 +88,37 @@ final class AppModelTests: XCTestCase {
   }
 
   @MainActor
+  func testScheduledPushResendsUnchangedUsageCard() async throws {
+    let suite = "LinxScheduledPushTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let imageClient = FakeImageClient()
+    let model = AppModel(
+      defaults: defaults,
+      codexClient: FakeCodexClient(),
+      imageAPIClient: imageClient,
+      activityMonitor: FakeCodexActivityMonitor()
+    )
+    defer { model.setDisplayMode(.customImage) }
+
+    model.start()
+    let initialUploadCompleted = await waitUntil { model.lastUploadDate != nil }
+    XCTAssertTrue(initialUploadCompleted)
+    let initialUploadDate = try XCTUnwrap(model.lastUploadDate)
+    let initialImage = await imageClient.lastUploadedImage
+
+    model.setRefreshInterval(1)
+    let scheduledUploadCompleted = await waitUntil {
+      (model.lastUploadDate ?? .distantPast) > initialUploadDate
+    }
+    XCTAssertTrue(scheduledUploadCompleted)
+    let uploadCount = await imageClient.uploadCount
+    XCTAssertEqual(uploadCount, 2)
+    let scheduledImage = await imageClient.lastUploadedImage
+    XCTAssertEqual(scheduledImage, initialImage)
+  }
+
+  @MainActor
   func testChangingAIRefreshesPopupUsageWhenPushStartsDisabled() async throws {
     let suite = "LinxDisabledAISelectionTests.\(UUID().uuidString)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -1315,9 +1346,11 @@ private actor FlakyLocalNetworkImageClient: ImageUploading {
 
 private actor FakeImageClient: ImageUploading {
   private(set) var uploadCount = 0
+  private(set) var lastUploadedImage: Data?
 
   func upload(_ imageData: Data, endpoint: String) async throws -> ImageUploadResult {
     uploadCount += 1
+    lastUploadedImage = imageData
     return ImageUploadResult(statusCode: 200, responseText: "OK")
   }
 }

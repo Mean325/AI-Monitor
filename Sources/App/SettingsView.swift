@@ -773,7 +773,7 @@ struct SettingsView: View {
       ) {
         settingRow(
           title: "刷新间隔",
-          subtitle: model.displayMode == .customImage ? "自定义图片模式下已暂停" : "有变化时自动推送"
+          subtitle: model.displayMode == .customImage ? "自定义图片模式下已暂停" : "按刷新间隔自动推送"
         ) {
           Picker(
             "刷新间隔",

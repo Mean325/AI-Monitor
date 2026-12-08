@@ -1749,7 +1749,7 @@ final class AppModel: ObservableObject {
         let interval = self.refreshIntervalSeconds
         try? await Task.sleep(nanoseconds: UInt64(interval) * 1_000_000_000)
         guard !Task.isCancelled, self.isUsageMode else { return }
-        await self.synchronize(upload: self.isLinxEnabled, forceUpload: false)
+        await self.synchronize(upload: self.isLinxEnabled, forceUpload: true)
       }
     }
   }
